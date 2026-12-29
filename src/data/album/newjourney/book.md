@@ -1,9 +1,13 @@
-第一页
+# 2026.11.28 15:10:00
+
+![](/photos/newjourney/river.jpg)
+![](/photos/newjourney/forest.jpg)
+![](/photos/newjourney/dog.jpg)
 
 ---
 
-第二页
+# 2026.09.05 20:00:00
 
----
-
-第三页
+![](/photos/newjourney/mountains.jpg)
+![](/photos/newjourney/coast.jpg)
+![](/photos/newjourney/waterfall.jpg)

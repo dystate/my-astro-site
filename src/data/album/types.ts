@@ -16,6 +16,9 @@ export interface AlbumPageMedia {
 /** A published page may freely combine text with image, video, and audio. */
 export interface AlbumPage {
   id?: string;
+  /** Optional publication date for the journey feed. */
+  date?: string;
+  createdAt?: string;
   title?: string;
   text?: string;
   media?: AlbumPageMedia[];

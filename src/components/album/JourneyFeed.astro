@@ -1,0 +1,137 @@
+---
+import type { AlbumPage, AlbumPageMedia } from "../../data/album/types";
+
+interface Props {
+  title: string;
+  pages: (AlbumPage & { image?: string })[];
+}
+const { title, pages } = Astro.props;
+// Dates are optional: older book pages do not contain a publication time.
+const entries = pages.map((page) => {
+  const dateTitle = page.title?.match(/^\d{4}[年./-]\d{1,2}[月./-]\d{1,2}日?(?:[ T]+\d{1,2}:\d{2}(?::\d{2})?)?$/)?.[0];
+  const date = page.date || page.createdAt || dateTitle;
+  const media: AlbumPageMedia[] = [...(page.image ? [{ type: "image" as const, src: page.image }] : []), ...(page.media ?? [])];
+  return { ...page, heading: dateTitle ? undefined : page.title, date, media };
+}).filter((page) => page.heading || page.text || page.media.length);
+const formatDate = (value: string) => {
+  // Preserve written dates and their timezone; avoid browser locale conversion.
+  const match = value.match(/^(\d{4})[年./-](\d{1,2})[月./-](\d{1,2})日?(?:[ T]+(\d{1,2}:\d{2}(?::\d{2})?))?/);
+  return match ? `${match[1]}.${match[2].padStart(2, "0")}.${match[3].padStart(2, "0")}${match[4] ? ` ${match[4]}` : ""}` : value;
+};
+---
+
+<main class="journey-feed" aria-label={title}>
+  <a class="feed-back" href="/album" title="返回相册" aria-label="返回相册">
+    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m15 18-6-6 6-6" />
+    </svg>
+    <span>ALBUM</span>
+  </a>
+  <div class="feed-entries">
+    {entries.map((entry, index) => (
+      <article class="feed-entry">
+        {entry.date && <p class="feed-date"><time>{formatDate(entry.date)}</time></p>}
+        {(entry.heading || entry.text) && <div class="feed-copy">
+          {entry.heading && <h2>{entry.heading}</h2>}
+          {entry.text && <p>{entry.text}</p>}
+        </div>}
+        {entry.media.length > 0 && <div class="feed-photos" tabindex="0" role="region" aria-label={`第 ${index + 1} 条动态的图片与媒体，可左右滑动`}>
+          {entry.media.map((media) => <figure class="feed-photo">
+            {media.type === "image" ? <button type="button" class="feed-image" data-full-image={media.src} aria-label={`放大查看：${media.caption || media.title || "图片"}`}>
+              <img src={media.src} alt={media.caption || media.title || "动态图片"} loading="lazy" decoding="async" draggable="false" />
+            </button> : media.type === "video" ? <video src={media.src} controls playsinline preload="metadata" />
+              : <div class="feed-audio"><audio src={media.src} controls preload="metadata" /></div>}
+            {media.caption && <figcaption>{media.caption}</figcaption>}
+          </figure>)}
+        </div>}
+      </article>
+    ))}
+    {!entries.length && <p class="feed-empty">还没有动态。</p>}
+  </div>
+  <dialog class="feed-viewer" aria-label="查看原图">
+    <button type="button" class="feed-close" aria-label="关闭原图">×</button>
+    <img alt="" />
+  </dialog>
+</main>
+
+<script>
+  function initializeFeed() {
+    document.querySelectorAll<HTMLElement>('.journey-feed').forEach((root) => {
+      if (root.dataset.initialized) return;
+      root.dataset.initialized = 'true';
+      const viewer = root.querySelector<HTMLDialogElement>('.feed-viewer')!;
+      const image = viewer.querySelector('img')!;
+      root.querySelectorAll<HTMLButtonElement>('[data-full-image]').forEach((button) => {
+        button.addEventListener('click', () => {
+          image.src = button.dataset.fullImage!;
+          image.alt = button.querySelector('img')?.alt || '';
+          viewer.showModal();
+        });
+      });
+      viewer.querySelector('button')!.addEventListener('click', () => viewer.close());
+      viewer.addEventListener('click', (event) => { if (event.target === viewer) viewer.close(); });
+      root.querySelectorAll<HTMLElement>('.feed-photos').forEach((rail) => {
+        rail.addEventListener('keydown', (event) => {
+          if (event.target !== rail || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+          event.preventDefault();
+          rail.scrollBy({ left: rail.clientWidth * (event.key === 'ArrowRight' ? 0.66 : -0.66), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+        });
+      });
+    });
+  }
+  initializeFeed();
+  document.addEventListener('astro:page-load', initializeFeed);
+</script>
+
+<style>
+  .journey-feed { --photo-height: clamp(240px, 65vw, 520px); min-height: 100dvh; background: #000; color: #f4f4f0; padding: 80px 0 64px; }
+  .journey-feed, .journey-feed * { box-sizing: border-box; }
+  .feed-back {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    z-index: 50;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #fff;
+    text-decoration: none;
+    font: 800 13px/1 "Open Sans", sans-serif;
+    letter-spacing: .06em;
+    padding: 8px 14px 8px 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .06);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, .1);
+    transition: background .2s, border-color .2s;
+  }
+  .feed-back:hover { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .22); }
+  .feed-back svg { flex-shrink: 0; }
+  .feed-back:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+  @media (prefers-reduced-motion: reduce) { .feed-back { transition: none; } }
+  .feed-entries { max-width: 1040px; margin: auto; }
+  .feed-entry { padding: 28px 0 36px; }
+  .feed-entry + .feed-entry { border-top: 1px solid #1c1c1c; }
+  .feed-date { text-align: center; color: #999; font-size: 11px; font-weight: 400; letter-spacing: .04em; line-height: 1.6; margin: 0 0 24px; }
+  .feed-copy { padding: 0 24px; margin: 0 auto 20px; max-width: 760px; }
+  .feed-copy h2 { font-size: 16px; font-weight: 500; margin: 0 0 12px; }
+  .feed-copy p { font-size: 14px; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+  .feed-photos { display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .feed-photos::-webkit-scrollbar { display: none; }
+  .feed-photo { flex: 0 0 auto; width: max-content; min-width: 0; margin: 0; scroll-snap-align: start; }
+  .feed-image { display: block; width: max-content; border: 0; padding: 0; background: #000; cursor: zoom-in; }
+  .feed-image img, .feed-photo video { display: block; width: auto; max-width: none; height: var(--photo-height); object-fit: contain; }
+  .feed-photo video { background: #000; }
+  .feed-audio { display: flex; width: min(80vw, 360px); height: var(--photo-height); align-items: center; justify-content: center; padding: 16px; background: #111; }
+  .feed-audio audio { width: 100%; }
+  .feed-photo figcaption { max-width: 0; min-width: 100%; color: #999; font-size: 11px; line-height: 1.6; padding: 10px 12px 0; overflow-wrap: anywhere; }
+  .feed-empty { text-align: center; color: #999; font-size: 13px; padding: 64px 20px; }
+  .feed-photos:focus-visible, .feed-image:focus-visible { outline: 2px solid #777; outline-offset: -3px; }
+  .feed-viewer { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 40px 16px; border: 0; background: #000; }
+  .feed-viewer::backdrop { background: #000; }
+  .feed-viewer[open] { display: flex; align-items: center; justify-content: center; }
+  .feed-viewer img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .feed-close { position: absolute; right: 16px; top: 12px; width: 40px; height: 40px; border: 0; background: transparent; color: white; font-size: 32px; cursor: pointer; }
+  :global(html:has(.journey-feed)), :global(body:has(.journey-feed)) { background: #000; }
+  :global(html:has(.feed-viewer[open])) { overflow: hidden; }
+</style>

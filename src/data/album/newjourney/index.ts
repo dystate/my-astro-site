@@ -1,6 +1,5 @@
 // src/data/album/newjourney/index.ts
-// NEW JOURNEY —— 详情页直接打开单本翻页书，不再经过书架。
-// 内页沿用 src/data/books.ts 中已有的内容。
+// NEW JOURNEY —— 详情页使用动态流，内容在 book.md 中维护。
 // 列表封面使用 NEW JOURNEY 自己的视频，并使用 Album 卡片原始的全尺寸展示。
 import type { AlbumItem } from "../types";
 import { parseAlbumBook } from "../book-format";

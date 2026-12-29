@@ -1,33 +1,48 @@
 ---
 // src/pages/album/[id].astro
 // 点进某个作品后展示的详情页。
-// kind === "book" → 直接打开翻页书；默认 → scroll-linked zoom 画廊。
+// newjourney → 动态流；其他 book → 翻页书；默认 → scroll-linked zoom 画廊。
 import Layout from "../../layouts/Layout.astro";
 import ScrollZoomGallery from "../../components/album/ScrollZoomGallery";
 import BookReader from "../../components/book/BookReader.astro";
+import JourneyFeed from "../../components/album/JourneyFeed.astro";
 import { ALBUM_ITEMS } from "../../data/album";
+import type { AlbumPage } from "../../data/album/types";
 import { books as booksData } from "../../data/books";
+import { getPublishedRemoteAlbum } from "../../lib/remoteAlbums";
 
 export const prerender = false;
 
 const id = Astro.params.id ?? "";
 const sourceItem = ALBUM_ITEMS.find((entry) => entry.id === id);
-const item = sourceItem;
+const item = sourceItem && id === "newjourney"
+  ? (await getPublishedRemoteAlbum(id) ?? sourceItem)
+  : sourceItem;
+if (id === "newjourney") Astro.response.headers.set("Cache-Control", "no-store");
 if (!item) return Astro.redirect("/404");
 const photos = item.photos ?? [];
 const isBook = item.kind === "book";
 const title = `${item.title} · Dystate`;
-const albumPages = item.pages
+const albumPages: (AlbumPage & { image?: string })[] = item.pages
   ?? [...booksData]
       .sort((a, b) => (a.order ?? 9999) - (b.order ?? 9999))
       .flatMap((book) => book.pages.map((page, pageIndex) => ({
         ...page,
         title: page.title ?? (pageIndex === 0 && book.name ? book.name : undefined),
       })));
+// Older published copies still contain only the original three placeholder lines.
+// Show the updated local examples in that case; actual published content retains priority.
+const isJourneyPlaceholder = id === "newjourney" && albumPages.length === 3
+  && albumPages.every((page, index) => page.text?.trim() === ["第一页", "第二页", "第三页"][index]
+    && !page.title && !("date" in page && page.date) && !("createdAt" in page && page.createdAt)
+    && !page.media?.length && !("image" in page && page.image));
+const journeyPages = isJourneyPlaceholder ? sourceItem?.pages ?? albumPages : albumPages;
 ---
 
 <Layout title={title}>
-  {isBook ? (
+  {id === "newjourney" ? (
+    <JourneyFeed title={item.title} pages={journeyPages} />
+  ) : isBook ? (
     <main class="nj-book-page">
       <header class="nj-header">
         <a class="dystate-brand" href="/">Dystate</a>
